@@ -84,6 +84,12 @@ type ParseTests() =
     assertParsed ([], { init with Values = [ "1" ] }) [| "-v1" |]
 
   [<TestMethod>]
+  member _.``Parse matches a glued short option character by character``() =
+    (* A culture-aware comparison ignores the soft hyphen after the dash. *)
+    let arg = "-\u00ADv1"
+    assertParsed ([ arg ], init) [| arg |]
+
+  [<TestMethod>]
   member _.``Parse takes an extra argument after an equals sign``() =
     assertParsed ([], { init with Values = [ "1" ] }) [| "--value=1" |]
 

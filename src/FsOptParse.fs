@@ -274,7 +274,9 @@ module private CmdOpt =
     let extra = opt.Extra
     if short = args[0] || long = args[0] then
       argMatchRet opt args reqSet extra usage state
-    elif short.Length > 0 && args[0].StartsWith(short) && extra > 0 then
+    elif short.Length > 0
+         && args[0].StartsWith(short, StringComparison.Ordinal)
+         && extra > 0 then
       (* Short options can have extra argument without having a space char. *)
       let splittedArg = [| args[0][0..1]; args[0][2..] |]
       let args = Array.concat [ splittedArg; args[1..] ]
