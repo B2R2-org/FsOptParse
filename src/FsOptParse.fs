@@ -32,9 +32,11 @@ open System.Text.RegularExpressions
 
 /// Invalid spec definition is found.
 exception SpecError of string
+  with override this.Message = this.Data0
 
 /// User's input does not follow the spec.
 exception RuntimeError of string
+  with override this.Message = this.Data0
 
 /// Represents command-line arguments.
 type private Args = string[]

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>netstandard2.1;net8.0;net10.0</TargetFrameworks>
+    <TargetFrameworks>netstandard2.1;net8.0;net10.0;net11.0</TargetFrameworks>
     <PackageId>B2R2.FsOptParse</PackageId>
     <Version>0.7.1</Version>
     <Authors>Sang Kil Cha</Authors>
@@ -9,6 +9,9 @@
     <PackageProjectUrl>https://github.com/B2R2-org/FsOptParse/</PackageProjectUrl>
     <PackageIcon>b2r2-240x240.png</PackageIcon>
     <PackageTags>f# optparse getopt command command-line options arguments</PackageTags>
+    <!-- Keep the compiler from generating members that format values with
+         printf, which Native AOT cannot fully support. -->
+    <OtherFlags>--reflectionfree $(OtherFlags)</OtherFlags>
   </PropertyGroup>
 
   <ItemGroup>
