@@ -72,7 +72,8 @@ type CmdOpt<'Ctx, 'Desc>
   /// <param name="long">The long name, two dashes and a word, such as
   /// <c>--verbose</c>; missing dashes are added.</param>
   /// <param name="dummy">Whether the option is a dummy, such as a blank line or
-  /// a section title, which matches no argument. False by default.</param>
+  /// a section title, which matches no argument. False by default; see also
+  /// CmdOpt.Text.</param>
   /// <param name="descrPrinter">The function that prints the description
   /// followed by a newline. By default, it writes the description as a string
   /// to stdout.</param>
@@ -88,6 +89,8 @@ type CmdOpt<'Ctx, 'Desc>
    ?long,
    ?dummy,
    ?descrPrinter) =
+
+  static let printDescr (descr: 'Desc) = Console.WriteLine(string descr)
 
   let cbDefault ctx _args = ctx
 
@@ -129,6 +132,8 @@ type CmdOpt<'Ctx, 'Desc>
 
   let dummy = defaultArg dummy false
 
+  let descrPrinter = defaultArg descrPrinter printDescr
+
   do assertNamed dummy short long
 
   /// Gets the description of the option.
@@ -157,10 +162,19 @@ type CmdOpt<'Ctx, 'Desc>
   /// usage.
   member _.Dummy with get(): bool = dummy
 
+  /// <summary>
+  /// Creates a dummy, which only prints its description as a line of the
+  /// usage, such as a blank line or a section title.
+  /// </summary>
+  /// <param name="descr">The line to print.</param>
+  /// <param name="descrPrinter">The function that prints the line followed by
+  /// a newline. By default, it writes the line as a string to stdout.</param>
+  static member Text(descr: 'Desc, ?descrPrinter) =
+    let printer = defaultArg descrPrinter printDescr
+    CmdOpt<'Ctx, 'Desc>(descr, descrPrinter = printer, dummy = true)
+
   /// Prints the description of the option with its description printer.
-  member _.PrintDesc() =
-    defaultArg descrPrinter (fun d -> Console.WriteLine(string d))
-    <| descr
+  member _.PrintDesc() = descrPrinter descr
 
 [<AutoOpen>]
 module private CmdOpt =

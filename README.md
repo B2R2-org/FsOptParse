@@ -84,14 +84,9 @@ let spec =
            long = "--help",
            help = true)
 
-    (* A dummy option to pretty-print the usage *)
-    CmdOpt((* description of the option *)
-           descr = "",
-           dummy = true)
-
-    CmdOpt((* description of the option *)
-           descr = "[Required Options]",
-           dummy = true)
+    (* Lines of text in the usage: a blank line and a section title *)
+    CmdOpt.Text ""
+    CmdOpt.Text "[Required Options]"
 
     (* The last option is a required one: parsing raises RuntimeError when a
        user leaves it out. It takes one extra argument, which the callback

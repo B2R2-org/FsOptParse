@@ -98,6 +98,12 @@ type SpecTests() =
     assertRejected (fun () -> Opt(descr = "d")) |> ignore
 
   [<TestMethod>]
+  member _.``CmdOpt.Text makes a dummy of the description``() =
+    let opt = Opt.Text "[Section]"
+    Assert.IsTrue opt.Dummy
+    Assert.AreEqual<string>("[Section]", opt.Descr)
+
+  [<TestMethod>]
   member _.``Parse rejects two options of the same name``() =
     Assert.ThrowsExactly<SpecError>(fun () ->
       parseWith

@@ -35,8 +35,8 @@ type private Opt = CmdOpt<unit, string>
 let private spec =
   [ Opt(descr = "set the flag", short = "-f", long = "--flag")
     Opt(descr = "add a <value>", short = "-v", extra = 1)
-    Opt(descr = "", dummy = true)
-    Opt(descr = "[Required]", dummy = true)
+    Opt.Text ""
+    Opt.Text "[Required]"
     Opt(descr = "the <input> file",
         long = "--input",
         extra = 1,
@@ -108,6 +108,12 @@ type UsageTests() =
     let spec = [ Opt(descr = "d", short = "-a", descrPrinter = printer) ]
     let output = printUsage spec
     Assert.Contains("-a     : *d*", output)
+
+  [<TestMethod>]
+  member _.``PrintUsage prints a line of text with its printer``() =
+    let printer (d: string) = Console.WriteLine("*" + d + "*")
+    let spec = [ Opt.Text("title", descrPrinter = printer) ]
+    Assert.Contains("*title*", printUsage spec)
 
   [<TestMethod>]
   member _.``PrintUsage returns once it prints the usage``() =
