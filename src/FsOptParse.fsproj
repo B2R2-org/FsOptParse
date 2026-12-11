@@ -12,6 +12,10 @@
     <!-- Keep the compiler from generating members that format values with
          printf, which Native AOT cannot fully support. -->
     <OtherFlags>--reflectionfree $(OtherFlags)</OtherFlags>
+    <!-- Ship the doc comments with the package, and flag a doc comment that
+         is not well-formed XML (3390), which IDEs would show garbled. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <WarnOn>$(WarnOn);3390</WarnOn>
   </PropertyGroup>
 
   <ItemGroup>
