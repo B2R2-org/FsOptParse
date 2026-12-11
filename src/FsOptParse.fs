@@ -62,7 +62,7 @@ type CmdOpt<'Ctx, 'Desc>(descr: 'Desc,
   let cbDefault ctx _args = ctx
 
   let sanitizeExtra (n: int) =
-    if n < 0 then raise <| SpecError "Extra field should be positive"
+    if n < 0 then raise <| SpecError "Extra field should be non-negative"
     else n
 
   let sanitizeShort (opt: string) =

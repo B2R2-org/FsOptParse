@@ -82,9 +82,10 @@ type SpecTests() =
 
   [<TestMethod>]
   member _.``Parse rejects a negative number of extra arguments``() =
-    Assert.ThrowsExactly<SpecError>(fun () ->
-      parseWith (fun () -> [ Opt(descr = "d", short = "-a", extra = -1) ]))
-    |> ignore
+    let e =
+      Assert.ThrowsExactly<SpecError>(fun () ->
+        parseWith (fun () -> [ Opt(descr = "d", short = "-a", extra = -1) ]))
+    Assert.Contains("non-negative", e.Message)
 
   [<TestMethod>]
   member _.``Parse rejects an option without a name``() =
