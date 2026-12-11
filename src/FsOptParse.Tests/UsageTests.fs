@@ -90,6 +90,23 @@ type UsageTests() =
     Assert.Contains("-v <OPT>     : a value", output)
 
   [<TestMethod>]
+  member _.``PrintUsage shows a placeholder for every extra argument``() =
+    let spec =
+      [ Opt(descr = "a pair", short = "-p", extra = 2)
+        Opt(descr = "from <src>", short = "-c", extra = 2)
+        Opt(descr = "from <src> to <dst> via <hop>", short = "-m", extra = 2) ]
+    let output = printUsage spec (makeFormatter "" ignore)
+    Assert.Contains("-p <OPT> <OPT>     : a pair", output)
+    Assert.Contains("-c <src> <OPT>     : from <src>", output)
+    Assert.Contains("-m <src> <dst>     : from <src>", output)
+
+  [<TestMethod>]
+  member _.``PrintUsage takes placeholders with dashes``() =
+    let spec = [ Opt(descr = "the <file-name>", short = "-f", extra = 1) ]
+    let output = printUsage spec (makeFormatter "" ignore)
+    Assert.Contains("-f <file-name>     : the <file-name>", output)
+
+  [<TestMethod>]
   member _.``PrintUsage prints descriptions with the given printer``() =
     let printer (d: string) = Console.WriteLine("*" + d + "*")
     let spec = [ Opt(descr = "d", short = "-a", descrPrinter = printer) ]

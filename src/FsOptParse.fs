@@ -138,20 +138,20 @@ type CmdOpt<'Ctx, 'Desc>(descr: 'Desc,
 [<AutoOpen>]
 module private CmdOpt =
 
-  let [<Literal>] ExtraArgPattern = @"<([a-zA-Z0-9]+)>"
+  let [<Literal>] ExtraArgPattern = @"<([a-zA-Z0-9_-]+)>"
 
-  let extractExtraArgStringFromDesc extraCnt descr =
-    let ms = Regex.Matches(descr.ToString(), ExtraArgPattern)
-    if ms.Count > 0 && ms.Count <= extraCnt then
-      let sb = Text.StringBuilder()
-      for m in ms do sb.Append(" <" + m.Groups[1].Value + ">") |> ignore
-      sb.ToString()
-    else (* cannot extract information from the descr, so just show this. *)
-      " <OPT>"
+  let extractExtraArgNames extraCnt descr =
+    Regex.Matches(descr.ToString(), ExtraArgPattern)
+    |> Seq.map (fun m -> m.Groups[1].Value)
+    |> Seq.truncate extraCnt
+    |> Seq.toList
 
+  (* Shows one placeholder per extra argument: the names the description puts
+     in angle brackets, in order, then OPT for the rest. *)
   let getExtraArgString extraCnt descr =
-    if extraCnt > 0 then extractExtraArgStringFromDesc extraCnt descr
-    else ""
+    let names = extractExtraArgNames extraCnt descr
+    let unnamed = List.replicate (extraCnt - names.Length) "OPT"
+    names @ unnamed |> List.map (fun n -> $" <{n}>") |> String.concat ""
 
   let getOptName (opt: CmdOpt<_, _>) =
     if opt.Short.Length = 0 then opt.Long else opt.Short
