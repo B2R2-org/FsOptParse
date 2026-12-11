@@ -153,16 +153,14 @@ module private CmdOpt =
     if extraCnt > 0 then extractExtraArgStringFromDesc extraCnt descr
     else ""
 
+  let getOptName (opt: CmdOpt<_, _>) =
+    if opt.Short.Length = 0 then opt.Long else opt.Short
+
   let getOptSummary reqSet =
     let sb = Text.StringBuilder()
     for reqopt: CmdOpt<_, _> in reqSet do
-      let short, long = reqopt.Short, reqopt.Long
-      if short.Length = 0 then
-        sb.Append $"{long}{getExtraArgString reqopt.Extra reqopt.Descr} "
-        |> ignore
-      else
-        sb.Append $"{short}{getExtraArgString reqopt.Extra reqopt.Descr} "
-        |> ignore
+      let extraArgs = getExtraArgString reqopt.Extra reqopt.Descr
+      sb.Append $"{getOptName reqopt}{extraArgs} " |> ignore
     sb.Append("[opts...]").ToString().Trim()
 
   /// Print a single-line (simple) usage.
@@ -246,6 +244,10 @@ module private CmdOpt =
       maxWidth, reqSet
     ) (0, Set.empty) spec
 
+  let raiseMissingRequired reqSet =
+    let names = reqSet |> Seq.map getOptName |> String.concat ", "
+    raise <| RuntimeError $"Required options not given: {names}"
+
   let assertTakesValue extra (name: string) =
     if extra = 0 then raise <| RuntimeError $"{name} takes no argument"
     else ()
@@ -253,7 +255,7 @@ module private CmdOpt =
   let rec parse left spec args reqSet usage state =
     if Array.isEmpty args then
       if Set.isEmpty reqSet then List.rev left, state
-      else raise <| RuntimeError "Required arguments not provided"
+      else raiseMissingRequired reqSet
     else
       let args, left, reqSet, state = specLoop args reqSet left usage state spec
       parse left spec args reqSet usage state

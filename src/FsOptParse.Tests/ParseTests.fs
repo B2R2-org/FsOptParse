@@ -134,11 +134,15 @@ type ParseTests() =
     Assert.AreEqual<string list>([], rest)
 
   [<TestMethod>]
-  member _.``Parse fails when a required option is missing``() =
-    let spec = [ CmdOpt(descr = "d", long = "--req", required = true) ]
-    Assert.ThrowsExactly<RuntimeError>(fun () ->
-      OptParse.Parse(spec, "prog", [||], ()) |> ignore)
-    |> ignore
+  member _.``Parse names the required options that are missing``() =
+    let spec =
+      [ CmdOpt(descr = "d", long = "--req", required = true)
+        CmdOpt(descr = "e", short = "-x", long = "--other", required = true) ]
+    let e =
+      Assert.ThrowsExactly<RuntimeError>(fun () ->
+        OptParse.Parse(spec, "prog", [||], ()) |> ignore)
+    Assert.Contains("--req", e.Message)
+    Assert.Contains("-x", e.Message)
 
   [<TestMethod>]
   member _.``Parse turns a failing callback into RuntimeError``() =
