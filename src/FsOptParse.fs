@@ -42,16 +42,6 @@ exception RuntimeError of Message: string
 /// and exit.
 exception HelpRequested
 
-/// Represents how the first line of a usage reads.
-type IUsageFormatter =
-  /// Gets the form of the usage line, where "%p" stands for the program name
-  /// and "%o" for the required options followed by "[opts...]". An empty form
-  /// reads "Usage: %p %o".
-  abstract UsageForm: string
-
-  /// Runs right before the usage is printed.
-  abstract UsagePreCallback: unit -> unit
-
 /// Represents a command-line option, or a line of text in the usage when it is
 /// a dummy. 'Ctx is the type of the state that the callbacks thread through a
 /// parse, and 'Desc is the type of the description.
@@ -227,14 +217,16 @@ module private CmdOpt =
     |> List.filter (fun (opt: CmdOpt<_, _>) -> opt.Required && not opt.Dummy)
     |> Set.ofList
 
+  (* Fills in both placeholders in one pass, so that what one brings in is not
+     taken for the other. *)
+  let fillUsageForm (usageForm: string) prog summary =
+    let fill (m: Match) = if m.Value = "%p" then prog else summary
+    Regex.Replace(usageForm, "%[po]", MatchEvaluator fill)
+
   /// Prints the first line of the usage.
-  let printSimpleUsage prog (usageFormatter: IUsageFormatter) spec =
-    let usgForm = usageFormatter.UsageForm
-    let usgForm = if String.length usgForm = 0 then "Usage: %p %o" else usgForm
-    let usgForm = usgForm.Replace("%p", prog)
-    let usgForm = usgForm.Replace("%o", getOptSummary (getRequiredOptSet spec))
-    usageFormatter.UsagePreCallback()
-    Console.Write usgForm
+  let printSimpleUsage prog usageForm spec =
+    let summary = getOptSummary (getRequiredOptSet spec)
+    Console.Write(fillUsageForm usageForm prog summary)
     Console.WriteLine Environment.NewLine
 
   let getOptUsageString (opt: CmdOpt<_, _>) =
@@ -272,8 +264,8 @@ module private CmdOpt =
     Console.WriteLine()
 
   /// Prints the whole usage.
-  let showUsage prog usageFormatter spec =
-    printSimpleUsage prog usageFormatter spec
+  let showUsage prog usageForm spec =
+    printSimpleUsage prog usageForm spec
     printFullUsage spec
 
   let updateOptSet (opt: string) (optSet: HashSet<string>) =
@@ -386,24 +378,11 @@ type OptParse =
   /// </summary>
   /// <param name="spec">The options to print.</param>
   /// <param name="prog">The program name shown in the usage.</param>
-  /// <param name="usageFormatter">The form of the usage.</param>
+  /// <param name="usageForm">The form of the first line of the usage, where
+  /// "%p" stands for the program name and "%o" for the required options
+  /// followed by "[opts...]". It is "Usage: %p %o" by default.</param>
   /// <exception cref="T:B2R2.FsOptParse.SpecError">Thrown when two options
   /// share a name.</exception>
-  static member PrintUsage(spec, prog, usageFormatter) =
+  static member PrintUsage(spec, prog, ?usageForm) =
     checkSpec spec
-    showUsage prog usageFormatter spec
-
-  /// <summary>
-  /// Prints the usage of the spec to stdout in the form "Usage: %p %o".
-  /// Exiting the program, if needed, is up to the caller.
-  /// </summary>
-  /// <param name="spec">The options to print.</param>
-  /// <param name="prog">The program name shown in the usage.</param>
-  /// <exception cref="T:B2R2.FsOptParse.SpecError">Thrown when two options
-  /// share a name.</exception>
-  static member PrintUsage(spec, prog) =
-    let usageFormatter =
-      { new IUsageFormatter with
-          member _.UsageForm = ""
-          member _.UsagePreCallback() = () }
-    OptParse.PrintUsage(spec, prog, usageFormatter)
+    showUsage prog (defaultArg usageForm "Usage: %p %o") spec

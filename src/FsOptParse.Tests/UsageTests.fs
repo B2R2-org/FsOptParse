@@ -42,15 +42,10 @@ let private spec =
         extra = 1,
         required = true) ]
 
-let private makeFormatter form (preCallback: unit -> unit) =
-  { new IUsageFormatter with
-      member _.UsageForm = form
-      member _.UsagePreCallback() = preCallback () }
+let private captureOut print = ConsoleCapture.captureOut print |> snd
 
-let private printUsage spec formatter =
-  ConsoleCapture.captureOut (fun () ->
-    OptParse.PrintUsage(spec, "prog", formatter))
-  |> snd
+let private printUsage spec =
+  captureOut (fun () -> OptParse.PrintUsage(spec, "prog"))
 
 let private lines (ls: string list) =
   ls |> List.map (fun l -> l + Environment.NewLine) |> String.concat ""
@@ -69,24 +64,18 @@ type UsageTests() =
               "[Required]"
               "--input <input>     : the <input> file"
               "" ]
-    Assert.AreEqual<string>(expected, printUsage spec (makeFormatter "" ignore))
+    Assert.AreEqual<string>(expected, printUsage spec)
 
   [<TestMethod>]
   member _.``PrintUsage fills in a custom usage form``() =
-    let formatter = makeFormatter "run %p with %o" ignore
-    let output = printUsage spec formatter
+    let output =
+      captureOut (fun () -> OptParse.PrintUsage(spec, "prog", "run %p with %o"))
     Assert.StartsWith("run prog with --input <input> [opts...]", output)
-
-  [<TestMethod>]
-  member _.``PrintUsage calls the pre-callback before the usage line``() =
-    let formatter = makeFormatter "" (fun () -> Console.Write "PRE|")
-    let output = printUsage spec formatter
-    Assert.StartsWith("PRE|Usage: prog", output)
 
   [<TestMethod>]
   member _.``PrintUsage shows OPT when the description names no value``() =
     let spec = [ Opt(descr = "a value", short = "-v", extra = 1) ]
-    let output = printUsage spec (makeFormatter "" ignore)
+    let output = printUsage spec
     Assert.Contains("-v <OPT>     : a value", output)
 
   [<TestMethod>]
@@ -95,7 +84,7 @@ type UsageTests() =
       [ Opt(descr = "a pair", short = "-p", extra = 2)
         Opt(descr = "from <src>", short = "-c", extra = 2)
         Opt(descr = "from <src> to <dst> via <hop>", short = "-m", extra = 2) ]
-    let output = printUsage spec (makeFormatter "" ignore)
+    let output = printUsage spec
     Assert.Contains("-p <OPT> <OPT>     : a pair", output)
     Assert.Contains("-c <src> <OPT>     : from <src>", output)
     Assert.Contains("-m <src> <dst>     : from <src>", output)
@@ -103,25 +92,29 @@ type UsageTests() =
   [<TestMethod>]
   member _.``PrintUsage takes placeholders with dashes``() =
     let spec = [ Opt(descr = "the <file-name>", short = "-f", extra = 1) ]
-    let output = printUsage spec (makeFormatter "" ignore)
+    let output = printUsage spec
     Assert.Contains("-f <file-name>     : the <file-name>", output)
 
   [<TestMethod>]
   member _.``PrintUsage prints a null description as an empty one``() =
     let descr: string = null
     let spec = [ Opt(descr = descr, short = "-n", extra = 1) ]
-    let output = printUsage spec (makeFormatter "" ignore)
+    let output = printUsage spec
     Assert.Contains("-n <OPT>     : " + Environment.NewLine, output)
 
   [<TestMethod>]
   member _.``PrintUsage prints descriptions with the given printer``() =
     let printer (d: string) = Console.WriteLine("*" + d + "*")
     let spec = [ Opt(descr = "d", short = "-a", descrPrinter = printer) ]
-    let output = printUsage spec (makeFormatter "" ignore)
+    let output = printUsage spec
     Assert.Contains("-a     : *d*", output)
 
   [<TestMethod>]
   member _.``PrintUsage returns once it prints the usage``() =
-    let (), output =
-      ConsoleCapture.captureOut (fun () -> OptParse.PrintUsage(spec, "prog"))
+    let output = captureOut (fun () -> OptParse.PrintUsage(spec, "prog"))
     Assert.StartsWith("Usage: prog", output)
+
+  [<TestMethod>]
+  member _.``PrintUsage keeps a %o in the program name``() =
+    let output = captureOut (fun () -> OptParse.PrintUsage(spec, "a%ob"))
+    Assert.StartsWith("Usage: a%ob --input <input> [opts...]", output)
