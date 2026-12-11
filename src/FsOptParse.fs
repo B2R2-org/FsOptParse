@@ -38,9 +38,6 @@ exception SpecError of Message: string
 /// required option or an extra argument left out, or a callback failing.
 exception RuntimeError of Message: string
 
-/// Represents command-line arguments.
-type private Args = string[]
-
 /// Represents how the first line of a usage reads.
 type IUsageFormatter =
   /// Gets the form of the usage line, where "%p" stands for the program name
@@ -120,7 +117,7 @@ type CmdOpt<'Ctx, 'Desc>
 
   /// Gets the function that takes the current state and the extra arguments of
   /// the option, and returns the next state.
-  member _.Callback with get(): 'Ctx -> Args -> 'Ctx =
+  member _.Callback with get(): 'Ctx -> string[] -> 'Ctx =
     defaultArg callback cbDefault
 
   /// Tells whether a parse fails without the option.
@@ -366,7 +363,7 @@ type OptParse =
   /// invalid.</exception>
   /// <exception cref="T:B2R2.FsOptParse.RuntimeError">Thrown when the
   /// arguments do not follow the spec, or a callback fails.</exception>
-  static member Parse(spec, usageFormatter, prog, args: Args, state) =
+  static member Parse(spec, usageFormatter, prog, args: string[], state) =
     checkSpec spec
     let maxwidth, reqSet = computeMaxWidthAndRequiredOptSet spec
     let usage () = showUsage prog usageFormatter spec maxwidth reqSet ignore
