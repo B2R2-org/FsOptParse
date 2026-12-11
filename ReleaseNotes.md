@@ -1,3 +1,19 @@
+### New in 1.0.0 (Released 12/12/2026)
+* Parse takes the spec, the arguments, and the state; a help option raises
+  HelpRequested instead of exiting the program
+* PrintUsage only prints, and takes an optional usage form in place of
+  IUsageFormatter
+* Reject unknown options, and leave every argument after -- unmatched
+* Check an option when it is created
+* Compare options by reference
+* Add CmdOpt.Text for lines of text in the usage
+* Name the options in the errors of callbacks and missing required options
+* Reject an option name made only of dashes, and a value given to an option
+  that takes none
+* Show one placeholder per extra argument, and take names with dashes
+* Require FSharp.Core 5.0.1 or later
+* Ship the XML docs and the README in the package
+
 ### New in 0.8.0 (Released 12/11/2026)
 * Support .NET 11.0 and Native AOT
 * Make SpecError and RuntimeError carry their text in Message
