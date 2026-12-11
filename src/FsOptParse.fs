@@ -65,23 +65,20 @@ type CmdOpt<'Ctx, 'Desc>(descr: 'Desc,
     if n < 0 then raise <| SpecError "Extra field should be positive"
     else n
 
-  let rec removeDashes (s: string) =
-    if s.[0] = '-' then removeDashes s.[1..] else s
-
   let sanitizeShort (opt: string) =
     if opt.Length = 0 then
       opt
     else
-      let opt = removeDashes opt
-      if opt.Length = 1 then "-" + opt
+      let name = opt.TrimStart '-'
+      if name.Length = 1 then "-" + name
       else raise <| SpecError $"Invalid short option {opt} is given"
 
   let sanitizeLong (opt: string) =
     if opt.Length = 0 then
       opt
     else
-      let opt = "--" + (removeDashes opt)
-      if opt.Length > 2 then opt
+      let name = opt.TrimStart '-'
+      if name.Length > 0 then "--" + name
       else raise <| SpecError $"Invalid long option {opt} is given"
 
   /// Description of the option.

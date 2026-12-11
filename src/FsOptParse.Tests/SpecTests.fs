@@ -69,6 +69,18 @@ type SpecTests() =
     |> ignore
 
   [<TestMethod>]
+  member _.``Parse rejects a short option made only of dashes``() =
+    Assert.ThrowsExactly<SpecError>(fun () ->
+      parseWith (fun () -> [ Opt(descr = "d", short = "-") ]))
+    |> ignore
+
+  [<TestMethod>]
+  member _.``Parse rejects a long option made only of dashes``() =
+    Assert.ThrowsExactly<SpecError>(fun () ->
+      parseWith (fun () -> [ Opt(descr = "d", long = "--") ]))
+    |> ignore
+
+  [<TestMethod>]
   member _.``Parse rejects a negative number of extra arguments``() =
     Assert.ThrowsExactly<SpecError>(fun () ->
       parseWith (fun () -> [ Opt(descr = "d", short = "-a", extra = -1) ]))
