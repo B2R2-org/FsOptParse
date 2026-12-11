@@ -18,6 +18,7 @@ specification, and terminates the program.
 Build
 -----
 B2R2.FsOptParse relies on .NET Core. Simply type `dotnet build` in a terminal.
+Type `dotnet test` to run the unit tests.
 
 Package
 -------

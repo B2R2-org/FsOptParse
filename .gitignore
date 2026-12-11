@@ -1,8 +1,8 @@
 build
 *.swp
 src/AssemblyInfo.fs
-src/bin
-src/obj
+bin/
+obj/
 packages
 .fake
 .vs
