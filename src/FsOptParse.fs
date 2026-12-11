@@ -69,14 +69,16 @@ type CmdOpt<'Ctx, 'Desc>(descr: 'Desc,
     if s.[0] = '-' then removeDashes s.[1..] else s
 
   let sanitizeShort (opt: string) =
-    if opt.Length = 0 then opt
+    if opt.Length = 0 then
+      opt
     else
       let opt = removeDashes opt
       if opt.Length = 1 then "-" + opt
       else raise <| SpecError $"Invalid short option {opt} is given"
 
   let sanitizeLong (opt: string) =
-    if opt.Length = 0 then opt
+    if opt.Length = 0 then
+      opt
     else
       let opt = "--" + (removeDashes opt)
       if opt.Length > 2 then opt
