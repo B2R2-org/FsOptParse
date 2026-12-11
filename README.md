@@ -8,13 +8,13 @@ command-line parsing features.
 
 B2R2.FsOptParse exposes just two functions: `OptParse.Parse` and
 `OptParse.PrintUsage`. The `OptParse.Parse` function takes in a specification
-of command line options, a program name, a list of arguments from a user, and
-an initial state as input. It then parses the input arguments and calls the
-callback function of each option it encounters, which turns the state into the
-next one. Finally, it returns the arguments that matched no option, along with
-the final state. The `OptParse.PrintUsage` function prints out a well-formed
-usage based on a given specification, leaving it to the caller whether to
-terminate the program.
+of command line options, a list of arguments from a user, and an initial state
+as input. It then parses the input arguments and calls the callback function of
+each option it encounters, which turns the state into the next one. Finally, it
+returns the arguments that matched no option, along with the final state. When
+a user asks for help, it raises `HelpRequested` instead. The
+`OptParse.PrintUsage` function prints out a well-formed usage based on a given
+specification, leaving it to the caller whether to terminate the program.
 
 Build
 -----
@@ -32,7 +32,8 @@ Example
 -------
 
 The src/OptTest.fsx file contains an example usage. Run it with
-`dotnet fsi src/OptTest.fsx --req hello -x 42 -y`.
+`dotnet fsi src/OptTest.fsx -- --req hello -x 42 -y`, where `--` keeps
+`dotnet fsi` from taking options such as `-h` as its own.
 
 ```fsharp
 open B2R2.FsOptParse
@@ -75,6 +76,13 @@ let spec =
            (* also use a long option style (--yoohoo) *)
            long = "--yoohoo")
 
+    (* This option shows the usage: parsing raises HelpRequested on it. *)
+    CmdOpt((* description of the option *)
+           descr = "show this usage",
+           short = "-h",
+           long = "--help",
+           help = true)
+
     (* A dummy option to pretty-print the usage *)
     CmdOpt((* description of the option *)
            descr = "",
@@ -104,10 +112,13 @@ let _ =
      the argv of its main instead. *)
   let args = fsi.CommandLineArgs[1..]
   try
-    let left, opts = OptParse.Parse(spec, prog, args, defaultOpts)
+    let left, opts = OptParse.Parse(spec, args, defaultOpts)
     printfn $"Rest args: {left}, x: {opts.OptX}, y: {opts.OptY}, z: {opts.OptZ}"
     0
   with
+  | HelpRequested ->
+    OptParse.PrintUsage(spec, prog)
+    exit 0
   | SpecError msg ->
     eprintfn "Invalid spec: %s" msg
     exit 1
@@ -123,6 +134,7 @@ Usage: opttest.fsx --req <STRING> [opts...]
 
 -x <OPT>           : this is a testing param X
 -y, --yoohoo       : this is a testing param Y
+-h, --help         : show this usage
 
 [Required Options]
 --req <STRING>     : required parameter <STRING>

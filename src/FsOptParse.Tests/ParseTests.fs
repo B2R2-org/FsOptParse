@@ -53,9 +53,13 @@ let private spec: CmdOpt<State, string> list =
     CmdOpt(descr = "add <a> and <b>",
            long = "--pair",
            extra = 2,
-           callback = addValues) ]
+           callback = addValues)
+    CmdOpt(descr = "show the usage",
+           short = "-h",
+           long = "--help",
+           help = true) ]
 
-let private parse args = OptParse.Parse(spec, "prog", args, init)
+let private parse args = OptParse.Parse(spec, args, init)
 
 let private assertParsed (rest, state) args =
   Assert.AreEqual<string list * State>((rest, state), parse args)
@@ -130,8 +134,23 @@ type ParseTests() =
   [<TestMethod>]
   member _.``Parse accepts a required option that is given``() =
     let spec = [ CmdOpt(descr = "d", long = "--req", required = true) ]
-    let rest, () = OptParse.Parse(spec, "prog", [| "--req" |], ())
+    let rest, () = OptParse.Parse(spec, [| "--req" |], ())
     Assert.AreEqual<string list>([], rest)
+
+  [<TestMethod>]
+  member _.``Parse raises HelpRequested for a help option``() =
+    Assert.ThrowsExactly<HelpRequested>(fun () ->
+      parse [| "-f"; "--help" |] |> ignore)
+    |> ignore
+
+  [<TestMethod>]
+  member _.``Parse raises HelpRequested before checking required options``() =
+    let spec =
+      [ CmdOpt(descr = "d", long = "--req", required = true)
+        CmdOpt(descr = "h", short = "-h", help = true) ]
+    Assert.ThrowsExactly<HelpRequested>(fun () ->
+      OptParse.Parse(spec, [| "-h" |], ()) |> ignore)
+    |> ignore
 
   [<TestMethod>]
   member _.``Parse names the required options that are missing``() =
@@ -140,7 +159,7 @@ type ParseTests() =
         CmdOpt(descr = "e", short = "-x", long = "--other", required = true) ]
     let e =
       Assert.ThrowsExactly<RuntimeError>(fun () ->
-        OptParse.Parse(spec, "prog", [||], ()) |> ignore)
+        OptParse.Parse(spec, [||], ()) |> ignore)
     Assert.Contains("--req", e.Message)
     Assert.Contains("-x", e.Message)
 
@@ -154,6 +173,6 @@ type ParseTests() =
     let e, err =
       ConsoleCapture.captureErr (fun () ->
         Assert.ThrowsExactly<RuntimeError>(fun () ->
-          OptParse.Parse(spec, "prog", [| "--num"; "x" |], ()) |> ignore))
+          OptParse.Parse(spec, [| "--num"; "x" |], ()) |> ignore))
     Assert.Contains("--num", e.Message)
     Assert.AreEqual<string>("", err)

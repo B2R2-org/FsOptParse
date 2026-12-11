@@ -66,6 +66,13 @@ let spec =
            (* also use a long option style (--yoohoo) *)
            long = "--yoohoo")
 
+    (* This option shows the usage: parsing raises HelpRequested on it. *)
+    CmdOpt((* description of the option *)
+           descr = "show this usage",
+           short = "-h",
+           long = "--help",
+           help = true)
+
     (* A dummy option to pretty-print the usage *)
     CmdOpt((* description of the option *)
            descr = "",
@@ -95,10 +102,13 @@ let _ =
      the argv of its main instead. *)
   let args = fsi.CommandLineArgs[1..]
   try
-    let left, opts = OptParse.Parse(spec, prog, args, defaultOpts)
+    let left, opts = OptParse.Parse(spec, args, defaultOpts)
     printfn $"Rest args: {left}, x: {opts.OptX}, y: {opts.OptY}, z: {opts.OptZ}"
     0
   with
+  | HelpRequested ->
+    OptParse.PrintUsage(spec, prog)
+    exit 0
   | SpecError msg ->
     eprintfn "Invalid spec: %s" msg
     exit 1

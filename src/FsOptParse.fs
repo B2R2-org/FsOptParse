@@ -38,6 +38,10 @@ exception SpecError of Message: string
 /// required option or an extra argument left out, or a callback failing.
 exception RuntimeError of Message: string
 
+/// Signals that a help option is given, so that the caller can print the usage
+/// and exit.
+exception HelpRequested
+
 /// Represents how the first line of a usage reads.
 type IUsageFormatter =
   /// Gets the form of the usage line, where "%p" stands for the program name
@@ -68,8 +72,9 @@ type CmdOpt<'Ctx, 'Desc>
   /// <param name="extra">The number of arguments that follow the option, zero
   /// by default. The first one may also be glued to a short name
   /// (<c>-x1</c>) or follow an equals sign (<c>--name=1</c>).</param>
-  /// <param name="help">Whether the option prints the usage and exits the
-  /// program with code 0. False by default.</param>
+  /// <param name="help">Whether the option asks for help, which makes a parse
+  /// raise HelpRequested without calling the callback. False by
+  /// default.</param>
   /// <param name="short">The short name, a dash and one character, such as
   /// <c>-v</c>; a missing dash is added. An option that is not a dummy needs a
   /// short name, a long name, or both.</param>
@@ -148,7 +153,7 @@ type CmdOpt<'Ctx, 'Desc>
   /// Gets the number of arguments that follow the option.
   member _.Extra with get(): int = extra
 
-  /// Tells whether the option prints the usage and exits the program.
+  /// Tells whether the option asks for help.
   member _.Help with get(): bool = help
 
   /// Gets the short name, such as "-v", or "" when the option has none.
@@ -217,12 +222,17 @@ module private CmdOpt =
       sb.Append $"{getOptName reqopt}{extraArgs} " |> ignore
     sb.Append("[opts...]").ToString().Trim()
 
+  let getRequiredOptSet spec =
+    spec
+    |> List.filter (fun (opt: CmdOpt<_, _>) -> opt.Required && not opt.Dummy)
+    |> Set.ofList
+
   /// Prints the first line of the usage.
-  let printSimpleUsage prog (usageFormatter: IUsageFormatter) reqSet =
+  let printSimpleUsage prog (usageFormatter: IUsageFormatter) spec =
     let usgForm = usageFormatter.UsageForm
     let usgForm = if String.length usgForm = 0 then "Usage: %p %o" else usgForm
     let usgForm = usgForm.Replace("%p", prog)
-    let usgForm = usgForm.Replace("%o", getOptSummary reqSet)
+    let usgForm = usgForm.Replace("%o", getOptSummary (getRequiredOptSet spec))
     usageFormatter.UsagePreCallback()
     Console.Write usgForm
     Console.WriteLine Environment.NewLine
@@ -247,7 +257,11 @@ module private CmdOpt =
     let space = maxWidth - str.Length + Margin
     String.concat "" (rep [] " " space)
 
-  let printFullUsage spec maxWidth =
+  let computeMaxWidth spec =
+    spec |> List.map (getOptUsageString >> String.length) |> List.fold max 0
+
+  let printFullUsage spec =
+    let maxWidth = computeMaxWidth spec
     for opt: CmdOpt<_, _> in spec do
       if opt.Dummy then
         opt.PrintDesc()
@@ -258,9 +272,9 @@ module private CmdOpt =
     Console.WriteLine()
 
   /// Prints the whole usage.
-  let showUsage prog usageFormatter spec maxWidth reqSet =
-    printSimpleUsage prog usageFormatter reqSet
-    printFullUsage spec maxWidth
+  let showUsage prog usageFormatter spec =
+    printSimpleUsage prog usageFormatter spec
+    printFullUsage spec
 
   let updateOptSet (opt: string) (optSet: HashSet<string>) =
     if opt.Length > 0 then
@@ -278,17 +292,6 @@ module private CmdOpt =
         updateOptSet opt.Short optSet
         updateOptSet opt.Long optSet
 
-  let computeMaxWidthAndRequiredOptSet spec =
-    List.fold (fun (maxWidth, reqSet) opt ->
-      let maxWidth =
-        let optLen = getOptUsageString opt |> String.length
-        if optLen > maxWidth then optLen else maxWidth
-      let reqSet =
-        if opt.Required && not opt.Dummy then Set.add opt reqSet
-        else reqSet
-      maxWidth, reqSet
-    ) (0, Set.empty) spec
-
   let raiseMissingRequired reqSet =
     let names = reqSet |> Seq.map getOptName |> String.concat ", "
     raise <| RuntimeError $"Required options not given: {names}"
@@ -297,54 +300,53 @@ module private CmdOpt =
     if extra = 0 then raise <| RuntimeError $"{name} takes no argument"
     else ()
 
-  let rec parse left spec args reqSet usage state =
+  let rec parse left spec args reqSet state =
     if Array.isEmpty args then
       if Set.isEmpty reqSet then List.rev left, state
       else raiseMissingRequired reqSet
     else
-      let args, left, reqSet, state = specLoop args reqSet left usage state spec
-      parse left spec args reqSet usage state
+      let args, left, reqSet, state = specLoop args reqSet left state spec
+      parse left spec args reqSet state
 
-  and specLoop args reqSet left usage state = function
+  and specLoop args reqSet left state = function
     | [] ->
       args[1..], (args[0] :: left), reqSet, state
     | (opt: CmdOpt<_, _>) :: rest ->
       let m, args, reqSet, state =
         if opt.Dummy then false, args, reqSet, state
-        else argMatch opt args reqSet usage state
+        else argMatch opt args reqSet state
       if m then args, left, reqSet, state
-      else specLoop args reqSet left usage state rest
+      else specLoop args reqSet left state rest
 
-  and argMatch (opt: CmdOpt<_, _>) args reqSet usage state =
+  and argMatch (opt: CmdOpt<_, _>) args reqSet state =
     let argNoMatch = (false, args, reqSet, state)
     let short, long = opt.Short, opt.Long
     let extra = opt.Extra
     if short = args[0] || long = args[0] then
-      argMatchRet opt args reqSet extra usage state
+      argMatchRet opt args reqSet extra state
     elif short.Length > 0
          && args[0].StartsWith(short, StringComparison.Ordinal)
          && extra > 0 then
       (* Short options can have extra argument without having a space char. *)
       let splittedArg = [| args[0][0..1]; args[0][2..] |]
       let args = Array.concat [ splittedArg; args[1..] ]
-      argMatchRet opt args reqSet extra usage state
+      argMatchRet opt args reqSet extra state
     elif args[0].Contains("=") then
       let splittedArg = args[0].Split([| '=' |], 2)
       if short = splittedArg.[0] || long = splittedArg.[0] then
         assertTakesValue extra splittedArg[0]
         let args = Array.concat [ splittedArg; args[1..] ]
-        argMatchRet opt args reqSet extra usage state
+        argMatchRet opt args reqSet extra state
       else
         argNoMatch
     else
       argNoMatch
 
-  and argMatchRet opt args reqSet extra usage state =
+  and argMatchRet opt args reqSet extra state =
     if (args.Length - extra) < 1 then
       raise <| RuntimeError $"Extra arg not given for {args[0]}"
     elif opt.Help then
-      usage ()
-      exit 0
+      raise HelpRequested
     else
       let state' =
         try
@@ -360,13 +362,9 @@ type OptParse =
   /// Parses the command-line arguments by the spec, calling the callback of
   /// each option given, in order, to thread the state through. An argument
   /// that matches no option, even one that starts with a dash, is left
-  /// unmatched. A help option prints the usage and exits the program with code
-  /// 0.
+  /// unmatched.
   /// </summary>
   /// <param name="spec">The options to parse by.</param>
-  /// <param name="usageFormatter">The form of the usage that a help option
-  /// prints.</param>
-  /// <param name="prog">The program name shown in the usage.</param>
   /// <param name="args">The arguments to parse, without the program
   /// name.</param>
   /// <param name="state">The state to start from.</param>
@@ -376,33 +374,11 @@ type OptParse =
   /// share a name.</exception>
   /// <exception cref="T:B2R2.FsOptParse.RuntimeError">Thrown when the
   /// arguments do not follow the spec, or a callback fails.</exception>
-  static member Parse(spec, usageFormatter, prog, args: string[], state) =
+  /// <exception cref="T:B2R2.FsOptParse.HelpRequested">Thrown when a help
+  /// option is given.</exception>
+  static member Parse(spec, args: string[], state) =
     checkSpec spec
-    let maxwidth, reqSet = computeMaxWidthAndRequiredOptSet spec
-    let usage () = showUsage prog usageFormatter spec maxwidth reqSet
-    parse [] spec args reqSet usage state
-
-  /// <summary>
-  /// Parses the command-line arguments by the spec, as the other overload
-  /// does, with a help option printing the usage in the form "Usage: %p %o".
-  /// </summary>
-  /// <param name="spec">The options to parse by.</param>
-  /// <param name="prog">The program name shown in the usage.</param>
-  /// <param name="args">The arguments to parse, without the program
-  /// name.</param>
-  /// <param name="state">The state to start from.</param>
-  /// <returns>The arguments that matched no option, in order, and the final
-  /// state.</returns>
-  /// <exception cref="T:B2R2.FsOptParse.SpecError">Thrown when two options
-  /// share a name.</exception>
-  /// <exception cref="T:B2R2.FsOptParse.RuntimeError">Thrown when the
-  /// arguments do not follow the spec, or a callback fails.</exception>
-  static member Parse(spec, prog, args, state) =
-    let usageFormatter =
-      { new IUsageFormatter with
-          member _.UsageForm = ""
-          member _.UsagePreCallback() = () }
-    OptParse.Parse(spec, usageFormatter, prog, args, state)
+    parse [] spec args (getRequiredOptSet spec) state
 
   /// <summary>
   /// Prints the usage of the spec to stdout. Exiting the program, if needed,
@@ -415,8 +391,7 @@ type OptParse =
   /// share a name.</exception>
   static member PrintUsage(spec, prog, usageFormatter) =
     checkSpec spec
-    let maxwidth, reqSet = computeMaxWidthAndRequiredOptSet spec
-    showUsage prog usageFormatter spec maxwidth reqSet
+    showUsage prog usageFormatter spec
 
   /// <summary>
   /// Prints the usage of the spec to stdout in the form "Usage: %p %o".

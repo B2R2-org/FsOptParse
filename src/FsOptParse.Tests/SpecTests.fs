@@ -33,7 +33,7 @@ open B2R2.FsOptParse
 type private Opt = CmdOpt<unit, string>
 
 let private parseWith (spec: Opt list) =
-  OptParse.Parse(spec, "prog", [||], ()) |> ignore
+  OptParse.Parse(spec, [||], ()) |> ignore
 
 let private assertRejected (makeOpt: unit -> Opt) =
   Assert.ThrowsExactly<SpecError>(fun () -> makeOpt () |> ignore)
