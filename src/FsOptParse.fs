@@ -246,6 +246,10 @@ module private CmdOpt =
       maxWidth, reqSet
     ) (0, Set.empty) spec
 
+  let assertTakesValue extra (name: string) =
+    if extra = 0 then raise <| RuntimeError $"{name} takes no argument"
+    else ()
+
   let rec parse left spec args reqSet usage state =
     if Array.isEmpty args then
       if Set.isEmpty reqSet then List.rev left, state
@@ -278,6 +282,7 @@ module private CmdOpt =
     elif args[0].Contains("=") then
       let splittedArg = args[0].Split([| '=' |], 2)
       if short = splittedArg.[0] || long = splittedArg.[0] then
+        assertTakesValue extra splittedArg[0]
         let args = Array.concat [ splittedArg; args[1..] ]
         argMatchRet opt args reqSet extra usage state
       else

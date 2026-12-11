@@ -88,6 +88,15 @@ type ParseTests() =
     assertParsed ([], { init with Values = [ "1" ] }) [| "--value=1" |]
 
   [<TestMethod>]
+  member _.``Parse rejects a value given to an option that takes none``() =
+    Assert.ThrowsExactly<RuntimeError>(fun () ->
+      parse [| "--flag=1" |] |> ignore)
+    |> ignore
+    Assert.ThrowsExactly<RuntimeError>(fun () ->
+      parse [| "-f=1" |] |> ignore)
+    |> ignore
+
+  [<TestMethod>]
   member _.``Parse hands several extra arguments to the callback``() =
     assertParsed ([], { init with Values = [ "a"; "b" ] })
       [| "--pair"; "a"; "b" |]
