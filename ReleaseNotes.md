@@ -1,3 +1,14 @@
+### New in 0.8.0 (Released 12/11/2026)
+* Support .NET 11.0 and Native AOT
+* Make SpecError and RuntimeError carry their text in Message
+
+### New in 0.7.1 (Released 02/17/2026)
+* Accept descriptions of any type in Parse and PrintUsage
+
+### New in 0.7.0 (Released 02/17/2026)
+* Make the option description generic, printed by a given printer
+* Remove DescrColor; use the description printer instead
+
 ### New in 0.6.2 (Released 12/02/2025)
 * Support .NET 10.0 and drop .NET 9.0
 
