@@ -161,29 +161,6 @@ type CmdOpt<'Ctx, 'Desc>
     defaultArg descrPrinter (fun d -> Console.WriteLine(string d))
     <| descr
 
-  interface IComparable<CmdOpt<'Ctx, 'Desc>> with
-    member this.CompareTo obj =
-      compare (this.Short, this.Long) (obj.Short, obj.Long)
-
-  interface IComparable with
-    member this.CompareTo obj =
-      match obj with
-      | :? CmdOpt<'Ctx, 'Desc> as obj -> (this :> IComparable<_>).CompareTo obj
-      | null -> 1
-      | _ -> invalidArg (nameof obj) "Not an option"
-
-  interface IEquatable<CmdOpt<'Ctx, 'Desc>> with
-    member this.Equals obj =
-      this.Short = obj.Short && this.Long = obj.Long
-
-  override this.Equals obj =
-    match obj with
-    | :? CmdOpt<'Ctx, 'Desc> as obj -> (this :> IEquatable<_>).Equals obj
-    | _ -> false
-
-  override this.GetHashCode() =
-    hash (this.Short, this.Long)
-
 [<AutoOpen>]
 module private CmdOpt =
 
@@ -205,17 +182,16 @@ module private CmdOpt =
   let getOptName (opt: CmdOpt<_, _>) =
     if opt.Short.Length = 0 then opt.Long else opt.Short
 
-  let getOptSummary reqSet =
+  let getOptSummary reqOpts =
     let sb = Text.StringBuilder()
-    for reqopt: CmdOpt<_, _> in reqSet do
+    for reqopt: CmdOpt<_, _> in reqOpts do
       let extraArgs = getExtraArgString reqopt.Extra reqopt.Descr
       sb.Append $"{getOptName reqopt}{extraArgs} " |> ignore
     sb.Append("[opts...]").ToString().Trim()
 
-  let getRequiredOptSet spec =
+  let getRequiredOpts spec =
     spec
     |> List.filter (fun (opt: CmdOpt<_, _>) -> opt.Required && not opt.Dummy)
-    |> Set.ofList
 
   (* Fills in both placeholders in one pass, so that what one brings in is not
      taken for the other. *)
@@ -225,7 +201,7 @@ module private CmdOpt =
 
   /// Prints the first line of the usage.
   let printSimpleUsage prog usageForm spec =
-    let summary = getOptSummary (getRequiredOptSet spec)
+    let summary = getOptSummary (getRequiredOpts spec)
     Console.Write(fillUsageForm usageForm prog summary)
     Console.WriteLine Environment.NewLine
 
@@ -284,8 +260,8 @@ module private CmdOpt =
         updateOptSet opt.Short optSet
         updateOptSet opt.Long optSet
 
-  let raiseMissingRequired reqSet =
-    let names = reqSet |> Seq.map getOptName |> String.concat ", "
+  let raiseMissingRequired (reqNames: Set<string>) =
+    let names = String.concat ", " reqNames
     raise <| RuntimeError $"Required options not given: {names}"
 
   let assertTakesValue extra (name: string) =
@@ -345,7 +321,7 @@ module private CmdOpt =
           opt.Callback state args[1..extra]
         with e ->
           raise <| RuntimeError $"{args[0]}: {e.Message}"
-      (true, args[(1 + extra)..], Set.remove opt reqSet, state')
+      (true, args[(1 + extra)..], Set.remove (getOptName opt) reqSet, state')
 
 /// Represents the command-line option parser.
 type OptParse =
@@ -370,7 +346,8 @@ type OptParse =
   /// option is given.</exception>
   static member Parse(spec, args: string[], state) =
     checkSpec spec
-    parse [] spec args (getRequiredOptSet spec) state
+    let reqNames = getRequiredOpts spec |> List.map getOptName |> Set.ofList
+    parse [] spec args reqNames state
 
   /// <summary>
   /// Prints the usage of the spec to stdout. Exiting the program, if needed,

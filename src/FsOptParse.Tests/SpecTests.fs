@@ -26,7 +26,6 @@
 
 module B2R2.FsOptParse.Tests.Spec
 
-open System
 open Microsoft.VisualStudio.TestTools.UnitTesting
 open B2R2.FsOptParse
 
@@ -71,16 +70,10 @@ type SpecTests() =
     Assert.IsFalse(opt.Equals("-a"))
 
   [<TestMethod>]
-  member _.``CmdOpt sorts after null``() =
-    let opt = Opt(descr = "d", short = "-a") :> IComparable
-    Assert.IsTrue(opt.CompareTo(null) > 0)
-
-  [<TestMethod>]
-  member _.``CmdOpt cannot be compared with a non-option``() =
-    let opt = Opt(descr = "d", short = "-a") :> IComparable
-    Assert.ThrowsExactly<ArgumentException>(fun () ->
-      opt.CompareTo("-a") |> ignore)
-    |> ignore
+  member _.``CmdOpt equals only itself``() =
+    let opt = Opt(descr = "d", short = "-a")
+    Assert.IsTrue(opt.Equals(opt))
+    Assert.IsFalse(opt.Equals(Opt(descr = "e", short = "-a")))
 
   [<TestMethod>]
   member _.``CmdOpt rejects a short option of several letters``() =
