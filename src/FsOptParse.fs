@@ -318,8 +318,7 @@ type OptParse =
     checkSpec spec
     let maxwidth, reqSet = computeMaxWidthAndRequiredOptSet spec
     let usage () = showUsage prog usageFormatter spec maxwidth reqSet ignore
-    if args.Length < 0 then usage (); raise <| RuntimeError "No argument given"
-    else parse [] spec args reqSet usage state
+    parse [] spec args reqSet usage state
 
   /// <summary>
   /// Parses command-line arguments and returns a list of unmatched arguments.
