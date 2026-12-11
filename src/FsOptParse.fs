@@ -80,6 +80,9 @@ type CmdOpt<'Ctx, 'Desc>
   /// <param name="descrPrinter">The function that prints the description
   /// followed by a newline. By default, it writes the description as a string
   /// to stdout.</param>
+  /// <exception cref="T:B2R2.FsOptParse.SpecError">Thrown when a name or the
+  /// number of extra arguments is invalid, or when an option that is not a
+  /// dummy has no name.</exception>
   (descr: 'Desc,
    ?callback,
    ?required,
@@ -112,32 +115,51 @@ type CmdOpt<'Ctx, 'Desc>
       if name.Length > 0 then "--" + name
       else raise <| SpecError $"Invalid long option {opt} is given"
 
+  let assertNamed dummy (short: string) (long: string) =
+    if dummy || short.Length > 0 || long.Length > 0 then ()
+    else raise <| SpecError "Optstring not given"
+
+  let callback = defaultArg callback cbDefault
+
+  let required = defaultArg required false
+
+  let extra = defaultArg extra 0 |> sanitizeExtra
+
+  let help = defaultArg help false
+
+  let short = defaultArg short "" |> sanitizeShort
+
+  let long = defaultArg long "" |> sanitizeLong
+
+  let dummy = defaultArg dummy false
+
+  do assertNamed dummy short long
+
   /// Gets the description of the option.
   member _.Descr with get(): 'Desc = descr
 
   /// Gets the function that takes the current state and the extra arguments of
   /// the option, and returns the next state.
-  member _.Callback with get(): 'Ctx -> string[] -> 'Ctx =
-    defaultArg callback cbDefault
+  member _.Callback with get(): 'Ctx -> string[] -> 'Ctx = callback
 
   /// Tells whether a parse fails without the option.
-  member _.Required with get(): bool = defaultArg required false
+  member _.Required with get(): bool = required
 
   /// Gets the number of arguments that follow the option.
-  member _.Extra with get(): int = defaultArg extra 0 |> sanitizeExtra
+  member _.Extra with get(): int = extra
 
   /// Tells whether the option prints the usage and exits the program.
-  member _.Help with get(): bool = defaultArg help false
+  member _.Help with get(): bool = help
 
   /// Gets the short name, such as "-v", or "" when the option has none.
-  member _.Short with get(): string = defaultArg short "" |> sanitizeShort
+  member _.Short with get(): string = short
 
   /// Gets the long name, such as "--verbose", or "" when the option has none.
-  member _.Long with get(): string = defaultArg long "" |> sanitizeLong
+  member _.Long with get(): string = long
 
   /// Tells whether the option only prints its description as a line of the
   /// usage.
-  member _.Dummy with get(): bool = defaultArg dummy false
+  member _.Dummy with get(): bool = dummy
 
   /// Prints the description of the option with its description printer.
   member _.PrintDesc() =
@@ -248,22 +270,14 @@ module private CmdOpt =
     else
       ()
 
-  let inline assertOptStringExistence short long =
-    if String.IsNullOrEmpty short && String.IsNullOrEmpty long then
-      raise <| SpecError "Optstring not given"
-    else
-      ()
-
   let checkSpec spec =
     let optSet = HashSet<string>()
     for opt: CmdOpt<_, _> in spec do
       if opt.Dummy then
         ()
       else
-        let short, long = opt.Short, opt.Long
-        assertOptStringExistence short long
-        updateOptSet short optSet
-        updateOptSet long optSet
+        updateOptSet opt.Short optSet
+        updateOptSet opt.Long optSet
 
   let computeMaxWidthAndRequiredOptSet spec =
     List.fold (fun (maxWidth, reqSet) opt ->
@@ -359,8 +373,8 @@ type OptParse =
   /// <param name="state">The state to start from.</param>
   /// <returns>The arguments that matched no option, in order, and the final
   /// state.</returns>
-  /// <exception cref="T:B2R2.FsOptParse.SpecError">Thrown when the spec is
-  /// invalid.</exception>
+  /// <exception cref="T:B2R2.FsOptParse.SpecError">Thrown when two options
+  /// share a name.</exception>
   /// <exception cref="T:B2R2.FsOptParse.RuntimeError">Thrown when the
   /// arguments do not follow the spec, or a callback fails.</exception>
   static member Parse(spec, usageFormatter, prog, args: string[], state) =
@@ -380,8 +394,8 @@ type OptParse =
   /// <param name="state">The state to start from.</param>
   /// <returns>The arguments that matched no option, in order, and the final
   /// state.</returns>
-  /// <exception cref="T:B2R2.FsOptParse.SpecError">Thrown when the spec is
-  /// invalid.</exception>
+  /// <exception cref="T:B2R2.FsOptParse.SpecError">Thrown when two options
+  /// share a name.</exception>
   /// <exception cref="T:B2R2.FsOptParse.RuntimeError">Thrown when the
   /// arguments do not follow the spec, or a callback fails.</exception>
   static member Parse(spec, prog, args, state) =
@@ -401,8 +415,8 @@ type OptParse =
   /// <param name="usageFormatter">The form of the usage.</param>
   /// <param name="termFn">The function to call after printing.</param>
   /// <returns>What termFn returns.</returns>
-  /// <exception cref="T:B2R2.FsOptParse.SpecError">Thrown when the spec is
-  /// invalid.</exception>
+  /// <exception cref="T:B2R2.FsOptParse.SpecError">Thrown when two options
+  /// share a name.</exception>
   static member PrintUsage(spec, prog, usageFormatter, termFn) =
     checkSpec spec
     let maxwidth, reqSet = computeMaxWidthAndRequiredOptSet spec
@@ -415,8 +429,8 @@ type OptParse =
   /// <param name="spec">The options to print.</param>
   /// <param name="prog">The program name shown in the usage.</param>
   /// <param name="usageFormatter">The form of the usage.</param>
-  /// <exception cref="T:B2R2.FsOptParse.SpecError">Thrown when the spec is
-  /// invalid.</exception>
+  /// <exception cref="T:B2R2.FsOptParse.SpecError">Thrown when two options
+  /// share a name.</exception>
   static member PrintUsage(spec, prog, usageFormatter) =
     OptParse.PrintUsage(spec, prog, usageFormatter, (fun () -> exit 1))
 
@@ -426,8 +440,8 @@ type OptParse =
   /// </summary>
   /// <param name="spec">The options to print.</param>
   /// <param name="prog">The program name shown in the usage.</param>
-  /// <exception cref="T:B2R2.FsOptParse.SpecError">Thrown when the spec is
-  /// invalid.</exception>
+  /// <exception cref="T:B2R2.FsOptParse.SpecError">Thrown when two options
+  /// share a name.</exception>
   static member PrintUsage(spec, prog) =
     let usageFormatter =
       { new IUsageFormatter with

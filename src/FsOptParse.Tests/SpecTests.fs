@@ -32,23 +32,24 @@ open B2R2.FsOptParse
 
 type private Opt = CmdOpt<unit, string>
 
-(* The spec is built inside the parse, so that these tests hold whether a bad
-   option is rejected when it is built or when it is parsed. *)
-let private parseWith (makeSpec: unit -> Opt list) =
-  OptParse.Parse(makeSpec (), "prog", [||], ()) |> ignore
+let private parseWith (spec: Opt list) =
+  OptParse.Parse(spec, "prog", [||], ()) |> ignore
+
+let private assertRejected (makeOpt: unit -> Opt) =
+  Assert.ThrowsExactly<SpecError>(fun () -> makeOpt () |> ignore)
 
 [<TestClass>]
 type SpecTests() =
 
   [<TestMethod>]
   member _.``CmdOpt defaults its optional fields``() =
-    let opt = Opt(descr = "d")
+    let opt = Opt(descr = "d", short = "-a")
     Assert.IsFalse opt.Required
     Assert.AreEqual<int>(0, opt.Extra)
     Assert.IsFalse opt.Help
-    Assert.AreEqual<string>("", opt.Short)
     Assert.AreEqual<string>("", opt.Long)
     Assert.IsFalse opt.Dummy
+    Assert.AreEqual<string>("", Opt(descr = "d", long = "--all").Short)
 
   [<TestMethod>]
   member _.``CmdOpt adds the dash a short option lacks``() =
@@ -82,46 +83,37 @@ type SpecTests() =
     |> ignore
 
   [<TestMethod>]
-  member _.``Parse rejects a short option of several letters``() =
-    Assert.ThrowsExactly<SpecError>(fun () ->
-      parseWith (fun () -> [ Opt(descr = "d", short = "-ab") ]))
-    |> ignore
+  member _.``CmdOpt rejects a short option of several letters``() =
+    assertRejected (fun () -> Opt(descr = "d", short = "-ab")) |> ignore
 
   [<TestMethod>]
-  member _.``Parse rejects a short option made only of dashes``() =
-    Assert.ThrowsExactly<SpecError>(fun () ->
-      parseWith (fun () -> [ Opt(descr = "d", short = "-") ]))
-    |> ignore
+  member _.``CmdOpt rejects a short option made only of dashes``() =
+    assertRejected (fun () -> Opt(descr = "d", short = "-")) |> ignore
 
   [<TestMethod>]
-  member _.``Parse rejects a long option made only of dashes``() =
-    Assert.ThrowsExactly<SpecError>(fun () ->
-      parseWith (fun () -> [ Opt(descr = "d", long = "--") ]))
-    |> ignore
+  member _.``CmdOpt rejects a long option made only of dashes``() =
+    assertRejected (fun () -> Opt(descr = "d", long = "--")) |> ignore
 
   [<TestMethod>]
-  member _.``Parse rejects a negative number of extra arguments``() =
+  member _.``CmdOpt rejects a negative number of extra arguments``() =
     let e =
-      Assert.ThrowsExactly<SpecError>(fun () ->
-        parseWith (fun () -> [ Opt(descr = "d", short = "-a", extra = -1) ]))
+      assertRejected (fun () -> Opt(descr = "d", short = "-a", extra = -1))
     Assert.Contains("non-negative", e.Message)
 
   [<TestMethod>]
-  member _.``Parse rejects an option without a name``() =
-    Assert.ThrowsExactly<SpecError>(fun () ->
-      parseWith (fun () -> [ Opt(descr = "d") ]))
-    |> ignore
+  member _.``CmdOpt rejects an option without a name``() =
+    assertRejected (fun () -> Opt(descr = "d")) |> ignore
 
   [<TestMethod>]
   member _.``Parse rejects two options of the same name``() =
     Assert.ThrowsExactly<SpecError>(fun () ->
-      parseWith (fun () ->
+      parseWith
         [ Opt(descr = "d", short = "-a")
-          Opt(descr = "e", short = "-a", long = "--all") ]))
+          Opt(descr = "e", short = "-a", long = "--all") ])
     |> ignore
 
   [<TestMethod>]
   member _.``Parse accepts dummy options without a name``() =
-    parseWith (fun () ->
+    parseWith
       [ Opt(descr = "", dummy = true)
-        Opt(descr = "[Section]", dummy = true) ])
+        Opt(descr = "[Section]", dummy = true) ]
