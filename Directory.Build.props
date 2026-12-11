@@ -1,0 +1,9 @@
+<Project>
+  <PropertyGroup>
+    <!-- Build against the oldest FSharp.Core the library compiles with (5.0
+         brought string interpolation), so that the package never forces an
+         application onto a newer one. The tests run on it too, which keeps
+         that floor tested. -->
+    <FSharpCoreImplicitPackageVersion>5.0.1</FSharpCoreImplicitPackageVersion>
+  </PropertyGroup>
+</Project>
