@@ -48,10 +48,10 @@ let spec =
        specify a value in integer. *)
     CmdOpt((* description of the option *)
            descr = "this is a testing param X",
-           (* how many extra argument must be provided by a user? *)
+           (* how many extra arguments must a user give? *)
            extra = 1,
            (* callback sets up the option and returns it *)
-           callback = (fun opts arg -> { opts with OptX = (int) arg[0] }),
+           callback = (fun opts arg -> { opts with OptX = int arg[0] }),
            (* use a short option style -x *)
            short = "-x")
 
@@ -75,34 +75,35 @@ let spec =
            descr = "[Required Options]",
            dummy = true)
 
-    (* The third option is a required option. In other words, option parsing
-       will raise an exception if this option is not given by a user. This
-       option takes in an additional integer argument, and set it to the global
-       variable z. *)
+    (* The last option is a required one: parsing raises RuntimeError when a
+       user leaves it out. It takes one extra argument, which the callback
+       stores in OptZ. *)
     CmdOpt((* description of the option *)
-           descr = "required parameter <STRING> with an integer option",
+           descr = "required parameter <STRING>",
            (* callback to set the OptZ value *)
            callback = (fun opts arg -> { opts with OptZ = arg[0] }),
            (* specifying this is a required option *)
-           required=true,
-           (* one additional argument to specify an integer value *)
+           required = true,
+           (* one extra argument, the <STRING> *)
            extra = 1,
            (* use only a long option style *)
            long = "--req") ]
 
 let _ =
   let prog = "opttest.fsx"
-  let args = System.Environment.GetCommandLineArgs ()
+  (* fsi.CommandLineArgs starts with the script; a compiled program passes
+     the argv of its main instead. *)
+  let args = fsi.CommandLineArgs[1..]
   try
     let left, opts = OptParse.Parse(spec, prog, args, defaultOpts)
     printfn $"Rest args: {left}, x: {opts.OptX}, y: {opts.OptY}, z: {opts.OptZ}"
     0
   with
-    | SpecError msg ->
-      eprintfn "Invalid spec: %s" msg
-      exit 1
-    | RuntimeError msg ->
-      eprintfn "Invalid args given by user: %s" msg
-      OptParse.PrintUsage(spec, prog)
+  | SpecError msg ->
+    eprintfn "Invalid spec: %s" msg
+    exit 1
+  | RuntimeError msg ->
+    eprintfn "Invalid args given by user: %s" msg
+    OptParse.PrintUsage(spec, prog)
 
 // vim: set tw=80 sts=2 sw=2:

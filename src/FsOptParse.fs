@@ -30,34 +30,68 @@ open System
 open System.Collections.Generic
 open System.Text.RegularExpressions
 
-/// Invalid spec definition is found.
+/// Signals that a spec is invalid, such as an option without a name or two
+/// options of the same name.
 exception SpecError of Message: string
 
-/// User's input does not follow the spec.
+/// Signals that the command-line arguments do not follow the spec, such as a
+/// required option or an extra argument left out, or a callback failing.
 exception RuntimeError of Message: string
 
 /// Represents command-line arguments.
 type private Args = string[]
 
-/// Represents an interface for usage printing.
+/// Represents how the first line of a usage reads.
 type IUsageFormatter =
-  /// Usage format string including placeholders, such as "%p" for program name
-  /// and "%o" for options.
+  /// Gets the form of the usage line, where "%p" stands for the program name
+  /// and "%o" for the required options followed by "[opts...]". An empty form
+  /// reads "Usage: %p %o".
   abstract UsageForm: string
 
-  /// Callback function to be called before printing the usage.
+  /// Runs right before the usage is printed.
   abstract UsagePreCallback: unit -> unit
 
-/// Represents a command-line option.
-type CmdOpt<'Ctx, 'Desc>(descr: 'Desc,
-                         ?callback,
-                         ?required,
-                         ?extra,
-                         ?help,
-                         ?short,
-                         ?long,
-                         ?dummy,
-                         ?descrPrinter) =
+/// Represents a command-line option, or a line of text in the usage when it is
+/// a dummy. 'Ctx is the type of the state that the callbacks thread through a
+/// parse, and 'Desc is the type of the description.
+type CmdOpt<'Ctx, 'Desc>
+  /// <summary>
+  /// Creates an option, or a dummy that only prints its description as a line
+  /// of the usage.
+  /// </summary>
+  /// <param name="descr">The description shown in the usage. The names it puts
+  /// in angle brackets, such as <c>&lt;file&gt;</c>, name the extra arguments
+  /// in the usage, in order; the ones it leaves unnamed show as
+  /// <c>&lt;OPT&gt;</c>.</param>
+  /// <param name="callback">The function that takes the current state and the
+  /// extra arguments of the option, and returns the next state. By default, it
+  /// returns the state as is.</param>
+  /// <param name="required">Whether a parse fails without the option. False by
+  /// default.</param>
+  /// <param name="extra">The number of arguments that follow the option, zero
+  /// by default. The first one may also be glued to a short name
+  /// (<c>-x1</c>) or follow an equals sign (<c>--name=1</c>).</param>
+  /// <param name="help">Whether the option prints the usage and exits the
+  /// program with code 0. False by default.</param>
+  /// <param name="short">The short name, a dash and one character, such as
+  /// <c>-v</c>; a missing dash is added. An option that is not a dummy needs a
+  /// short name, a long name, or both.</param>
+  /// <param name="long">The long name, two dashes and a word, such as
+  /// <c>--verbose</c>; missing dashes are added.</param>
+  /// <param name="dummy">Whether the option is a dummy, such as a blank line or
+  /// a section title, which matches no argument. False by default.</param>
+  /// <param name="descrPrinter">The function that prints the description
+  /// followed by a newline. By default, it writes the description as a string
+  /// to stdout.</param>
+  (descr: 'Desc,
+   ?callback,
+   ?required,
+   ?extra,
+   ?help,
+   ?short,
+   ?long,
+   ?dummy,
+   ?descrPrinter) =
 
   let cbDefault ctx _args = ctx
 
@@ -81,33 +115,34 @@ type CmdOpt<'Ctx, 'Desc>(descr: 'Desc,
       if name.Length > 0 then "--" + name
       else raise <| SpecError $"Invalid long option {opt} is given"
 
-  /// Description of the option.
+  /// Gets the description of the option.
   member _.Descr with get(): 'Desc = descr
 
-  /// Callback function to be called when the option is matched.
+  /// Gets the function that takes the current state and the extra arguments of
+  /// the option, and returns the next state.
   member _.Callback with get(): 'Ctx -> Args -> 'Ctx =
     defaultArg callback cbDefault
 
-  /// Whether the option is required.
+  /// Tells whether a parse fails without the option.
   member _.Required with get(): bool = defaultArg required false
 
-  /// Number of extra arguments that the option can take.
+  /// Gets the number of arguments that follow the option.
   member _.Extra with get(): int = defaultArg extra 0 |> sanitizeExtra
 
-  /// Whether the option should print the usage message.
+  /// Tells whether the option prints the usage and exits the program.
   member _.Help with get(): bool = defaultArg help false
 
-  /// Short option string.
+  /// Gets the short name, such as "-v", or "" when the option has none.
   member _.Short with get(): string = defaultArg short "" |> sanitizeShort
 
-  /// Long option string.
+  /// Gets the long name, such as "--verbose", or "" when the option has none.
   member _.Long with get(): string = defaultArg long "" |> sanitizeLong
 
-  /// Whether the option is a dummy option (not a real option) for usage
-  /// printing.
+  /// Tells whether the option only prints its description as a line of the
+  /// usage.
   member _.Dummy with get(): bool = defaultArg dummy false
 
-  /// Prints out the description of the option using the given printer function.
+  /// Prints the description of the option with its description printer.
   member _.PrintDesc() =
     defaultArg descrPrinter (fun d -> Console.WriteLine(string d))
     <| descr
@@ -163,7 +198,7 @@ module private CmdOpt =
       sb.Append $"{getOptName reqopt}{extraArgs} " |> ignore
     sb.Append("[opts...]").ToString().Trim()
 
-  /// Print a single-line (simple) usage.
+  /// Prints the first line of the usage.
   let printSimpleUsage prog (usageFormatter: IUsageFormatter) reqSet =
     let usgForm = usageFormatter.UsageForm
     let usgForm = if String.length usgForm = 0 then "Usage: %p %o" else usgForm
@@ -204,7 +239,7 @@ module private CmdOpt =
     Console.WriteLine()
     termFn ()
 
-  /// Show usage and exit.
+  /// Prints the whole usage, then calls termFn.
   let showUsage prog usageFormatter spec maxWidth reqSet termFn =
     printSimpleUsage prog usageFormatter reqSet
     printFullUsage spec maxWidth termFn
@@ -312,8 +347,25 @@ module private CmdOpt =
 type OptParse =
 
   /// <summary>
-  /// Parses command-line arguments and returns a list of unmatched arguments.
+  /// Parses the command-line arguments by the spec, calling the callback of
+  /// each option given, in order, to thread the state through. An argument
+  /// that matches no option, even one that starts with a dash, is left
+  /// unmatched. A help option prints the usage and exits the program with code
+  /// 0.
   /// </summary>
+  /// <param name="spec">The options to parse by.</param>
+  /// <param name="usageFormatter">The form of the usage that a help option
+  /// prints.</param>
+  /// <param name="prog">The program name shown in the usage.</param>
+  /// <param name="args">The arguments to parse, without the program
+  /// name.</param>
+  /// <param name="state">The state to start from.</param>
+  /// <returns>The arguments that matched no option, in order, and the final
+  /// state.</returns>
+  /// <exception cref="T:B2R2.FsOptParse.SpecError">Thrown when the spec is
+  /// invalid.</exception>
+  /// <exception cref="T:B2R2.FsOptParse.RuntimeError">Thrown when the
+  /// arguments do not follow the spec, or a callback fails.</exception>
   static member Parse(spec, usageFormatter, prog, args: Args, state) =
     checkSpec spec
     let maxwidth, reqSet = computeMaxWidthAndRequiredOptSet spec
@@ -321,8 +373,20 @@ type OptParse =
     parse [] spec args reqSet usage state
 
   /// <summary>
-  /// Parses command-line arguments and returns a list of unmatched arguments.
+  /// Parses the command-line arguments by the spec, as the other overload
+  /// does, with a help option printing the usage in the form "Usage: %p %o".
   /// </summary>
+  /// <param name="spec">The options to parse by.</param>
+  /// <param name="prog">The program name shown in the usage.</param>
+  /// <param name="args">The arguments to parse, without the program
+  /// name.</param>
+  /// <param name="state">The state to start from.</param>
+  /// <returns>The arguments that matched no option, in order, and the final
+  /// state.</returns>
+  /// <exception cref="T:B2R2.FsOptParse.SpecError">Thrown when the spec is
+  /// invalid.</exception>
+  /// <exception cref="T:B2R2.FsOptParse.RuntimeError">Thrown when the
+  /// arguments do not follow the spec, or a callback fails.</exception>
   static member Parse(spec, prog, args, state) =
     let usageFormatter =
       { new IUsageFormatter with
@@ -331,22 +395,42 @@ type OptParse =
     OptParse.Parse(spec, usageFormatter, prog, args, state)
 
   /// <summary>
-  /// Prints out the usage.
+  /// Prints the usage of the spec to stdout, then calls termFn and returns
+  /// what it returns. A termFn that exits the program returns any type, which
+  /// lets the call end a match branch of any type.
   /// </summary>
+  /// <param name="spec">The options to print.</param>
+  /// <param name="prog">The program name shown in the usage.</param>
+  /// <param name="usageFormatter">The form of the usage.</param>
+  /// <param name="termFn">The function to call after printing.</param>
+  /// <returns>What termFn returns.</returns>
+  /// <exception cref="T:B2R2.FsOptParse.SpecError">Thrown when the spec is
+  /// invalid.</exception>
   static member PrintUsage(spec, prog, usageFormatter, termFn) =
     checkSpec spec
     let maxwidth, reqSet = computeMaxWidthAndRequiredOptSet spec
     showUsage prog usageFormatter spec maxwidth reqSet termFn
 
   /// <summary>
-  /// Prints out the usage.
+  /// Prints the usage of the spec to stdout, then exits the program with code
+  /// 1.
   /// </summary>
+  /// <param name="spec">The options to print.</param>
+  /// <param name="prog">The program name shown in the usage.</param>
+  /// <param name="usageFormatter">The form of the usage.</param>
+  /// <exception cref="T:B2R2.FsOptParse.SpecError">Thrown when the spec is
+  /// invalid.</exception>
   static member PrintUsage(spec, prog, usageFormatter) =
     OptParse.PrintUsage(spec, prog, usageFormatter, (fun () -> exit 1))
 
   /// <summary>
-  /// Prints out the usage.
+  /// Prints the usage of the spec to stdout in the form "Usage: %p %o", then
+  /// exits the program with code 1.
   /// </summary>
+  /// <param name="spec">The options to print.</param>
+  /// <param name="prog">The program name shown in the usage.</param>
+  /// <exception cref="T:B2R2.FsOptParse.SpecError">Thrown when the spec is
+  /// invalid.</exception>
   static member PrintUsage(spec, prog) =
     let usageFormatter =
       { new IUsageFormatter with
