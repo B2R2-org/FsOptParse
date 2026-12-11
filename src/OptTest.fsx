@@ -105,5 +105,6 @@ let _ =
   | RuntimeError msg ->
     eprintfn "Invalid args given by user: %s" msg
     OptParse.PrintUsage(spec, prog)
+    exit 1
 
 // vim: set tw=80 sts=2 sw=2:

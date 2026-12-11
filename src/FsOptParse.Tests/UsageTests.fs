@@ -49,7 +49,7 @@ let private makeFormatter form (preCallback: unit -> unit) =
 
 let private printUsage spec formatter =
   ConsoleCapture.captureOut (fun () ->
-    OptParse.PrintUsage(spec, "prog", formatter, ignore))
+    OptParse.PrintUsage(spec, "prog", formatter))
   |> snd
 
 let private lines (ls: string list) =
@@ -121,9 +121,7 @@ type UsageTests() =
     Assert.Contains("-a     : *d*", output)
 
   [<TestMethod>]
-  member _.``PrintUsage returns what the termination function returns``() =
-    let formatter = makeFormatter "" ignore
-    let result, _ =
-      ConsoleCapture.captureOut (fun () ->
-        OptParse.PrintUsage(spec, "prog", formatter, fun () -> 42))
-    Assert.AreEqual<int>(42, result)
+  member _.``PrintUsage returns once it prints the usage``() =
+    let (), output =
+      ConsoleCapture.captureOut (fun () -> OptParse.PrintUsage(spec, "prog"))
+    Assert.StartsWith("Usage: prog", output)

@@ -247,7 +247,7 @@ module private CmdOpt =
     let space = maxWidth - str.Length + Margin
     String.concat "" (rep [] " " space)
 
-  let printFullUsage spec maxWidth termFn =
+  let printFullUsage spec maxWidth =
     for opt: CmdOpt<_, _> in spec do
       if opt.Dummy then
         opt.PrintDesc()
@@ -256,12 +256,11 @@ module private CmdOpt =
         Console.Write $"{optstr}{fillSpace maxWidth optstr}: "
         opt.PrintDesc()
     Console.WriteLine()
-    termFn ()
 
-  /// Prints the whole usage, then calls termFn.
-  let showUsage prog usageFormatter spec maxWidth reqSet termFn =
+  /// Prints the whole usage.
+  let showUsage prog usageFormatter spec maxWidth reqSet =
     printSimpleUsage prog usageFormatter reqSet
-    printFullUsage spec maxWidth termFn
+    printFullUsage spec maxWidth
 
   let updateOptSet (opt: string) (optSet: HashSet<string>) =
     if opt.Length > 0 then
@@ -380,7 +379,7 @@ type OptParse =
   static member Parse(spec, usageFormatter, prog, args: string[], state) =
     checkSpec spec
     let maxwidth, reqSet = computeMaxWidthAndRequiredOptSet spec
-    let usage () = showUsage prog usageFormatter spec maxwidth reqSet ignore
+    let usage () = showUsage prog usageFormatter spec maxwidth reqSet
     parse [] spec args reqSet usage state
 
   /// <summary>
@@ -406,25 +405,8 @@ type OptParse =
     OptParse.Parse(spec, usageFormatter, prog, args, state)
 
   /// <summary>
-  /// Prints the usage of the spec to stdout, then calls termFn and returns
-  /// what it returns. A termFn that exits the program returns any type, which
-  /// lets the call end a match branch of any type.
-  /// </summary>
-  /// <param name="spec">The options to print.</param>
-  /// <param name="prog">The program name shown in the usage.</param>
-  /// <param name="usageFormatter">The form of the usage.</param>
-  /// <param name="termFn">The function to call after printing.</param>
-  /// <returns>What termFn returns.</returns>
-  /// <exception cref="T:B2R2.FsOptParse.SpecError">Thrown when two options
-  /// share a name.</exception>
-  static member PrintUsage(spec, prog, usageFormatter, termFn) =
-    checkSpec spec
-    let maxwidth, reqSet = computeMaxWidthAndRequiredOptSet spec
-    showUsage prog usageFormatter spec maxwidth reqSet termFn
-
-  /// <summary>
-  /// Prints the usage of the spec to stdout, then exits the program with code
-  /// 1.
+  /// Prints the usage of the spec to stdout. Exiting the program, if needed,
+  /// is up to the caller.
   /// </summary>
   /// <param name="spec">The options to print.</param>
   /// <param name="prog">The program name shown in the usage.</param>
@@ -432,11 +414,13 @@ type OptParse =
   /// <exception cref="T:B2R2.FsOptParse.SpecError">Thrown when two options
   /// share a name.</exception>
   static member PrintUsage(spec, prog, usageFormatter) =
-    OptParse.PrintUsage(spec, prog, usageFormatter, (fun () -> exit 1))
+    checkSpec spec
+    let maxwidth, reqSet = computeMaxWidthAndRequiredOptSet spec
+    showUsage prog usageFormatter spec maxwidth reqSet
 
   /// <summary>
-  /// Prints the usage of the spec to stdout in the form "Usage: %p %o", then
-  /// exits the program with code 1.
+  /// Prints the usage of the spec to stdout in the form "Usage: %p %o".
+  /// Exiting the program, if needed, is up to the caller.
   /// </summary>
   /// <param name="spec">The options to print.</param>
   /// <param name="prog">The program name shown in the usage.</param>
@@ -447,4 +431,4 @@ type OptParse =
       { new IUsageFormatter with
           member _.UsageForm = ""
           member _.UsagePreCallback() = () }
-    OptParse.PrintUsage(spec, prog, usageFormatter, (fun () -> exit 1))
+    OptParse.PrintUsage(spec, prog, usageFormatter)

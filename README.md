@@ -13,8 +13,8 @@ an initial state as input. It then parses the input arguments and calls the
 callback function of each option it encounters, which turns the state into the
 next one. Finally, it returns the arguments that matched no option, along with
 the final state. The `OptParse.PrintUsage` function prints out a well-formed
-usage based on a given specification, and terminates the program, or calls a
-given function instead.
+usage based on a given specification, leaving it to the caller whether to
+terminate the program.
 
 Build
 -----
@@ -114,6 +114,7 @@ let _ =
   | RuntimeError msg ->
     eprintfn "Invalid args given by user: %s" msg
     OptParse.PrintUsage(spec, prog)
+    exit 1
 ```
 
 Given the above `spec`, FsOptParse will construct a usage string as follows:
