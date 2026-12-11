@@ -117,6 +117,11 @@ type ParseTests() =
       [| "a"; "-f"; "b"; "-v"; "1"; "c" |]
 
   [<TestMethod>]
+  member _.``Parse leaves every argument after -- unmatched``() =
+    assertParsed ([ "a"; "-f"; "--value"; "--" ], { init with Flag = true })
+      [| "-f"; "a"; "--"; "-f"; "--value"; "--" |]
+
+  [<TestMethod>]
   member _.``Parse calls the callback for every occurrence``() =
     assertParsed ([], { init with Values = [ "1"; "2" ] })
       [| "-v"; "1"; "--value"; "2" |]

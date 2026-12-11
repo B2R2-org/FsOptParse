@@ -272,6 +272,9 @@ module private CmdOpt =
     if Array.isEmpty args then
       if Set.isEmpty reqSet then List.rev left, state
       else raiseMissingRequired reqSet
+    elif args[0] = "--" then
+      let left = List.rev (List.ofArray args[1..]) @ left
+      parse left spec [||] reqSet state
     else
       let args, left, reqSet, state = specLoop args reqSet left state spec
       parse left spec args reqSet state
@@ -330,7 +333,7 @@ type OptParse =
   /// Parses the command-line arguments by the spec, calling the callback of
   /// each option given, in order, to thread the state through. An argument
   /// that matches no option, even one that starts with a dash, is left
-  /// unmatched.
+  /// unmatched, and so is every argument after "--", which itself is dropped.
   /// </summary>
   /// <param name="spec">The options to parse by.</param>
   /// <param name="args">The arguments to parse, without the program
