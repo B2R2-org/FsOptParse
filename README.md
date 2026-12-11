@@ -11,9 +11,9 @@ B2R2.FsOptParse exposes just two functions: `OptParse.Parse` and
 of command line options, a list of arguments from a user, and an initial state
 as input. It then parses the input arguments and calls the callback function of
 each option it encounters, which turns the state into the next one. Finally, it
-returns the arguments that matched no option, and every argument after `--`,
-along with the final state. When a user asks for help, it raises
-`HelpRequested` instead. The `OptParse.PrintUsage` function prints out a
+returns the arguments that are not options, and every argument after `--`,
+along with the final state. An unknown option raises `RuntimeError`, and a help
+option raises `HelpRequested`. The `OptParse.PrintUsage` function prints out a
 well-formed usage based on a given specification, leaving it to the caller
 whether to terminate the program.
 

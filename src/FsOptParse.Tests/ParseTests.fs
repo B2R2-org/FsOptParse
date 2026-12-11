@@ -89,9 +89,11 @@ type ParseTests() =
 
   [<TestMethod>]
   member _.``Parse matches a glued short option character by character``() =
-    (* A culture-aware comparison ignores the soft hyphen after the dash. *)
-    let arg = "-\u00ADv1"
-    assertParsed ([ arg ], init) [| arg |]
+    (* A culture-aware comparison would ignore the soft hyphen after the dash
+       and take the argument for -v with the value v1. *)
+    Assert.ThrowsExactly<RuntimeError>(fun () ->
+      parse [| "-\u00ADv1" |] |> ignore)
+    |> ignore
 
   [<TestMethod>]
   member _.``Parse takes an extra argument after an equals sign``() =
@@ -115,6 +117,19 @@ type ParseTests() =
   member _.``Parse keeps the unmatched arguments in order``() =
     assertParsed ([ "a"; "b"; "c" ], { Flag = true; Values = [ "1" ] })
       [| "a"; "-f"; "b"; "-v"; "1"; "c" |]
+
+  [<TestMethod>]
+  member _.``Parse rejects an unknown option``() =
+    let e =
+      Assert.ThrowsExactly<RuntimeError>(fun () ->
+        parse [| "a"; "--flga" |] |> ignore)
+    Assert.Contains("--flga", e.Message)
+    Assert.ThrowsExactly<RuntimeError>(fun () -> parse [| "-q" |] |> ignore)
+    |> ignore
+
+  [<TestMethod>]
+  member _.``Parse takes a lone dash as an argument``() =
+    assertParsed ([ "-" ], { init with Flag = true }) [| "-"; "-f" |]
 
   [<TestMethod>]
   member _.``Parse leaves every argument after -- unmatched``() =

@@ -34,8 +34,9 @@ open System.Text.RegularExpressions
 /// options of the same name.
 exception SpecError of Message: string
 
-/// Signals that the command-line arguments do not follow the spec, such as a
-/// required option or an extra argument left out, or a callback failing.
+/// Signals that the command-line arguments do not follow the spec, such as an
+/// unknown option, a required option or an extra argument left out, or a
+/// callback failing.
 exception RuntimeError of Message: string
 
 /// Signals that a help option is given, so that the caller can print the usage
@@ -264,6 +265,12 @@ module private CmdOpt =
     let names = String.concat ", " reqNames
     raise <| RuntimeError $"Required options not given: {names}"
 
+  let assertNotOption (arg: string) =
+    if arg.Length > 1 && arg[0] = '-' then
+      raise <| RuntimeError $"Unknown option {arg}"
+    else
+      ()
+
   let assertTakesValue extra (name: string) =
     if extra = 0 then raise <| RuntimeError $"{name} takes no argument"
     else ()
@@ -281,6 +288,7 @@ module private CmdOpt =
 
   and specLoop args reqSet left state = function
     | [] ->
+      assertNotOption args[0]
       args[1..], (args[0] :: left), reqSet, state
     | (opt: CmdOpt<_, _>) :: rest ->
       let m, args, reqSet, state =
@@ -332,8 +340,9 @@ type OptParse =
   /// <summary>
   /// Parses the command-line arguments by the spec, calling the callback of
   /// each option given, in order, to thread the state through. An argument
-  /// that matches no option, even one that starts with a dash, is left
-  /// unmatched, and so is every argument after "--", which itself is dropped.
+  /// that is not an option is left unmatched, and so is every argument after
+  /// "--", which itself is dropped. An argument that starts with a dash is an
+  /// option, unless it is a lone "-".
   /// </summary>
   /// <param name="spec">The options to parse by.</param>
   /// <param name="args">The arguments to parse, without the program
@@ -344,7 +353,8 @@ type OptParse =
   /// <exception cref="T:B2R2.FsOptParse.SpecError">Thrown when two options
   /// share a name.</exception>
   /// <exception cref="T:B2R2.FsOptParse.RuntimeError">Thrown when the
-  /// arguments do not follow the spec, or a callback fails.</exception>
+  /// arguments do not follow the spec, such as an unknown option, or a
+  /// callback fails.</exception>
   /// <exception cref="T:B2R2.FsOptParse.HelpRequested">Thrown when a help
   /// option is given.</exception>
   static member Parse(spec, args: string[], state) =
