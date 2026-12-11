@@ -303,8 +303,7 @@ module private CmdOpt =
         try
           opt.Callback state args[1..extra]
         with e ->
-          Console.Error.WriteLine $"Callback failure for {args[0]}"
-          raise <| RuntimeError e.Message
+          raise <| RuntimeError $"{args[0]}: {e.Message}"
       (true, args[(1 + extra)..], Set.remove opt reqSet, state')
 
 /// Represents the command-line option parser.

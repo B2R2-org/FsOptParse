@@ -147,7 +147,9 @@ type ParseTests() =
                long = "--num",
                extra = 1,
                callback = fun () (args: string[]) -> int args[0] |> ignore) ]
-    ConsoleCapture.captureErr (fun () ->
-      Assert.ThrowsExactly<RuntimeError>(fun () ->
-        OptParse.Parse(spec, "prog", [| "--num"; "x" |], ()) |> ignore))
-    |> ignore
+    let e, err =
+      ConsoleCapture.captureErr (fun () ->
+        Assert.ThrowsExactly<RuntimeError>(fun () ->
+          OptParse.Parse(spec, "prog", [| "--num"; "x" |], ()) |> ignore))
+    Assert.Contains("--num", e.Message)
+    Assert.AreEqual<string>("", err)
