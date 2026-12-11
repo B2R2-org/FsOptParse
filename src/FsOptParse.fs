@@ -31,12 +31,10 @@ open System.Collections.Generic
 open System.Text.RegularExpressions
 
 /// Invalid spec definition is found.
-exception SpecError of string
-  with override this.Message = this.Data0
+exception SpecError of Message: string
 
 /// User's input does not follow the spec.
-exception RuntimeError of string
-  with override this.Message = this.Data0
+exception RuntimeError of Message: string
 
 /// Represents command-line arguments.
 type private Args = string[]
