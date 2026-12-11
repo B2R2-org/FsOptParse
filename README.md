@@ -24,7 +24,7 @@ Package
 -------
 Available in NuGet.
 
-[![NuGet Status](http://img.shields.io/nuget/v/B2R2.FsOptParse.svg?style=flat)](https://www.nuget.org/packages/B2R2.FsOptParse/)
+[![NuGet Status](https://img.shields.io/nuget/v/B2R2.FsOptParse.svg?style=flat)](https://www.nuget.org/packages/B2R2.FsOptParse/)
 
 Example
 -------
