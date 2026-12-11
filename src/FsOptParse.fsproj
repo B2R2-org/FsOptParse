@@ -22,6 +22,12 @@
     <WarnOn>$(WarnOn);3390</WarnOn>
   </PropertyGroup>
 
+  <!-- Mark the assembly safe to trim and to compile ahead of time, which every
+       .NET target supports; netstandard2.1 has no such notion. -->
+  <PropertyGroup Condition="'$(TargetFramework)' != 'netstandard2.1'">
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
   <ItemGroup>
     <Compile Include="FsOptParse.fs" />
     <None Include="OptTest.fsx" />
