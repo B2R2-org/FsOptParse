@@ -109,7 +109,7 @@ type CmdOpt<'Ctx, 'Desc>(descr: 'Desc,
 
   /// Prints out the description of the option using the given printer function.
   member _.PrintDesc() =
-    defaultArg descrPrinter (fun d -> Console.WriteLine(d.ToString()))
+    defaultArg descrPrinter (fun d -> Console.WriteLine(string d))
     <| descr
 
   interface IComparable<CmdOpt<'Ctx, 'Desc>> with
@@ -141,7 +141,7 @@ module private CmdOpt =
   let [<Literal>] ExtraArgPattern = @"<([a-zA-Z0-9_-]+)>"
 
   let extractExtraArgNames extraCnt descr =
-    Regex.Matches(descr.ToString(), ExtraArgPattern)
+    Regex.Matches(string descr, ExtraArgPattern)
     |> Seq.map (fun m -> m.Groups[1].Value)
     |> Seq.truncate extraCnt
     |> Seq.toList
@@ -177,11 +177,11 @@ module private CmdOpt =
     let long = opt.Long
     let short = opt.Short
     if long.Length > 0 && short.Length > 0 then
-      $"{short}, {long}{getExtraArgString opt.Extra (opt.Descr.ToString())}"
+      $"{short}, {long}{getExtraArgString opt.Extra opt.Descr}"
     elif long.Length > 0 then
-      long + getExtraArgString opt.Extra (opt.Descr.ToString())
+      long + getExtraArgString opt.Extra opt.Descr
     else
-      short + getExtraArgString opt.Extra (opt.Descr.ToString())
+      short + getExtraArgString opt.Extra opt.Descr
 
   let [<Literal>] Margin = 5
 

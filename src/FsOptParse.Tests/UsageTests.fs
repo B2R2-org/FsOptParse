@@ -107,6 +107,13 @@ type UsageTests() =
     Assert.Contains("-f <file-name>     : the <file-name>", output)
 
   [<TestMethod>]
+  member _.``PrintUsage prints a null description as an empty one``() =
+    let descr: string = null
+    let spec = [ Opt(descr = descr, short = "-n", extra = 1) ]
+    let output = printUsage spec (makeFormatter "" ignore)
+    Assert.Contains("-n <OPT>     : " + Environment.NewLine, output)
+
+  [<TestMethod>]
   member _.``PrintUsage prints descriptions with the given printer``() =
     let printer (d: string) = Console.WriteLine("*" + d + "*")
     let spec = [ Opt(descr = "d", short = "-a", descrPrinter = printer) ]
