@@ -120,7 +120,8 @@ type CmdOpt<'Ctx, 'Desc>(descr: 'Desc,
     member this.CompareTo obj =
       match obj with
       | :? CmdOpt<'Ctx, 'Desc> as obj -> (this :> IComparable<_>).CompareTo obj
-      | _ -> raise <| SpecError "Not an option"
+      | null -> 1
+      | _ -> invalidArg (nameof obj) "Not an option"
 
   interface IEquatable<CmdOpt<'Ctx, 'Desc>> with
     member this.Equals obj =
@@ -129,7 +130,7 @@ type CmdOpt<'Ctx, 'Desc>(descr: 'Desc,
   override this.Equals obj =
     match obj with
     | :? CmdOpt<'Ctx, 'Desc> as obj -> (this :> IEquatable<_>).Equals obj
-    | _ -> raise <| SpecError "Not an option"
+    | _ -> false
 
   override this.GetHashCode() =
     hash (this.Short, this.Long)

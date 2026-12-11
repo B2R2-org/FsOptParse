@@ -26,6 +26,7 @@
 
 module B2R2.FsOptParse.Tests.Spec
 
+open System
 open Microsoft.VisualStudio.TestTools.UnitTesting
 open B2R2.FsOptParse
 
@@ -61,6 +62,24 @@ type SpecTests() =
   member _.``CmdOpt adds the dashes a long option lacks``() =
     Assert.AreEqual<string>("--all", Opt(descr = "d", long = "all").Long)
     Assert.AreEqual<string>("--all", Opt(descr = "d", long = "-all").Long)
+
+  [<TestMethod>]
+  member _.``CmdOpt is not equal to null or to a non-option``() =
+    let opt = Opt(descr = "d", short = "-a")
+    Assert.IsFalse(opt.Equals(null))
+    Assert.IsFalse(opt.Equals("-a"))
+
+  [<TestMethod>]
+  member _.``CmdOpt sorts after null``() =
+    let opt = Opt(descr = "d", short = "-a") :> IComparable
+    Assert.IsTrue(opt.CompareTo(null) > 0)
+
+  [<TestMethod>]
+  member _.``CmdOpt cannot be compared with a non-option``() =
+    let opt = Opt(descr = "d", short = "-a") :> IComparable
+    Assert.ThrowsExactly<ArgumentException>(fun () ->
+      opt.CompareTo("-a") |> ignore)
+    |> ignore
 
   [<TestMethod>]
   member _.``Parse rejects a short option of several letters``() =
